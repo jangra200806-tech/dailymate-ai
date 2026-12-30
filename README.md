@@ -1,192 +1,177 @@
 # DailyMate AI
 
-**Make room for what matters.**
+**Your private AI workspace for thinking, writing, planning and learning.**
 
-DailyMate AI is a calm, focused daily planner built with Next.js. You share up to three priorities, the time you have available, your energy level, and anything else to work around. DailyMate turns those inputs into a realistic, time-blocked plan with focus sessions, breaks, a reset, and a flexible buffer — not another endless to-do list.
+DailyMate AI is a modern, ChatGPT-style productivity assistant built with **React + Vite + Tailwind CSS** and **secure server-side API routes on Vercel**, powered by the **Google Gemini API**. It brings five everyday tools into one calm workspace: AI Chat, a Writing Assistant, a Daily Planner, a Study Helper and a Text Summarizer.
 
-The app works out of the box with a built-in **Smart template** planner. Add a server-side `OPENAI_API_KEY` and it automatically switches to **AI-personalized** plans.
+- **Live app:** <https://dailymate-ai-lilac.vercel.app>
+- **Repository:** <https://github.com/jangra200806-tech/dailymate-ai>
+
+> **Live AI replies need `GEMINI_API_KEY` in Vercel.** The key is read only on the server and never reaches the browser. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for setup. Never paste a real key into chat, code or Git.
 
 ---
 
 ## Features
 
-- **Priority-first planning** — up to three priorities, with the most important one getting the first clear focus window.
-- **Energy-aware pacing** — low, steady, and high energy days produce different rhythms.
-- **Complete day schedule** — every block is contiguous and fills your exact start-to-finish window.
-- **AI with a safe fallback** — if the AI provider is unavailable, times out, or returns an invalid plan, the server falls back to the built-in template planner.
-- **Copy to clipboard** — copy a plain-text version of the plan in one click.
-- **No account, database, or analytics** — nothing is stored by this app.
-- **Responsive and accessible** — keyboard-friendly controls, visible focus states, live status regions, and reduced-motion support.
-- **Tested core logic** — 41 Vitest tests cover input validation, AI output validation, demo schedule coverage, and rate limiting.
-
-## Tech stack
-
-| Layer | Choice |
+| Area | What you can do |
 | --- | --- |
-| Framework | Next.js 16 (App Router) + React 19 + TypeScript |
-| Styling | Hand-written CSS with custom properties (no CSS framework) |
-| Icons | Lucide React |
-| Fonts | Manrope + Instrument Serif via `next/font/google` |
-| Server API | Next.js Route Handler at `POST /api/plan` |
-| AI provider | OpenAI-compatible Chat Completions API (optional) |
-| Tests | Vitest |
-| Hosting | Vercel (automatic Git deployments) |
+| **Dashboard** | Greeting, quick-ask box that jumps straight into chat, workspace stats, quick links and a snapshot of recent conversations and today's focus. |
+| **AI Chat** | Real multi-turn conversations with message bubbles, a typing indicator, stop button, retry on failure, copy response, suggested prompts, new chat and saved history. Replies render Markdown (lists, tables, code blocks, links). |
+| **Writing Assistant** | Generate emails, applications/cover letters, social captions and blog posts, or fix grammar. Choose a tone (professional, friendly, formal, persuasive, warm, concise), add optional context, then copy the result. Grammar mode returns the corrected text plus a change list. |
+| **Daily Planner** | Add, edit, delete, complete and prioritise tasks (high / medium / low). Open tasks sort by priority, completed tasks move to the bottom, filters and clear-done keep the list tidy, and everything saves automatically in the browser. |
+| **Study Helper** | Explain a topic at your level (middle school → exam prep), answer a question with worked reasoning, create exam-ready study notes, or generate 3–10 practice questions with an answer key. |
+| **Text Summarizer** | Paste up to 15,000 characters and get a short summary, key points, or both. |
+| **Design & access** | Responsive desktop/mobile layout with a slide-in drawer, light and dark themes (follows your system preference, remembers your choice), keyboard-friendly controls, visible focus states and labelled controls. |
+| **Privacy** | No accounts, no database, no analytics. Chats, tasks and theme preference stay in your browser's `localStorage`. |
 
-## Quick start
-
-**Prerequisites:** Node.js 24.x (minimum 20.9), npm, Git, and VS Code.
-
-1. Open this folder in VS Code (`File → Open Folder…`).
-2. Open a terminal in VS Code (`Ctrl + `` ` ``).
-3. Install dependencies:
-
-   ```powershell
-   npm install
-   ```
-
-4. Optional — enable AI-personalized plans. Without this step, the app runs in Smart template mode:
-
-   ```powershell
-   Copy-Item .env.example .env.local
-   ```
-
-   Then open `.env.local` and set `OPENAI_API_KEY`. Never commit this file.
-
-5. Start the development server:
-
-   ```powershell
-   npm run dev
-   ```
-
-6. Open [http://localhost:3000](http://localhost:3000).
-
-### macOS / Linux commands
-
-```bash
-npm install
-cp .env.example .env.local   # optional; then edit .env.local
-npm run dev
-```
-
-## Environment variables
-
-All variables are **server-side only**. There are no `NEXT_PUBLIC_` variables in this project.
-
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `OPENAI_API_KEY` | No | _(unset)_ | Enables AI-personalized plans. When unset, the built-in Smart template is used. |
-| `OPENAI_MODEL` | No | `gpt-4o-mini` | Model name sent to the Chat Completions API. |
-| `OPENAI_BASE_URL` | No | `https://api.openai.com/v1` | Override for an OpenAI-compatible endpoint. Must be HTTPS (or localhost for local development). |
-
-**Local development:** put values in `.env.local` (ignored by Git).
-**Vercel:** add values in **Project → Settings → Environment Variables** for the Production and Preview environments you want to use.
-
-Changes to environment variables on Vercel apply only to **new deployments**, so redeploy after changing them.
-
-> **Privacy note:** when `OPENAI_API_KEY` is configured, the priorities, time window, energy level, and optional notes are sent from your server to the configured AI provider to generate the plan. When no key is configured, no external request is made. The UI reminds users not to enter sensitive details.
+---
 
 ## How it works
 
-```text
-Browser (form)
-   │  POST /api/plan  { priorities, startTime, endTime, energy, notes }
+```
+Browser (React + Vite + Tailwind)
+   │  POST /api/chat | /api/write | /api/study | /api/summarize
    ▼
-app/api/plan/route.ts
-   │  1. Best-effort rate limit + request size check
-   │  2. parsePlanRequest() validates and cleans every field
-   │  3. If OPENAI_API_KEY is configured on the server:
-   │       lib/ai-plan.ts → AI provider → normalizeModelPlan()
-   │       Any error / invalid output → fall back to step 4
-   │  4. Otherwise: buildDemoPlan() (Smart template)
+Vercel serverless function (validates input, applies rate limit, builds prompt)
+   │  HTTPS + x-goog-api-key header (server-side only)
    ▼
-{ plan: { headline, summary, blocks[], focusTip, dayWin }, source: "ai" | "demo" }
+Google Gemini API  →  { "text": "..." }  →  rendered in the UI
 ```
 
-The response never contains API keys, raw provider errors, or configuration values.
+- The browser **never** sees `GEMINI_API_KEY`. Only server-side files in `api/` read it.
+- Every endpoint validates its payload, caps its size, checks a simple rate limit and returns clean JSON errors.
+- Markdown from the model is rendered as text/HTML elements by `react-markdown` (raw HTML is not allowed), and external links open with `rel="noopener noreferrer"`.
 
-## Security
+---
 
-- **Secrets never reach the browser.** `OPENAI_API_KEY` is read only in `lib/ai-plan.ts`, which imports `server-only` so the build fails if it is ever imported by a client component. No key is referenced in any client component or `NEXT_PUBLIC_` variable.
-- **Environment files are ignored.** `.gitignore` excludes `.env`, `.env.*`, and `.env.local`; only the blank `.env.example` is committed.
-- **Strict input validation.** `parsePlanRequest()` checks types, lengths, priority count, 24-hour time format, and window duration (30 minutes to 18 hours) before anything else happens.
-- **Strict AI output validation.** `normalizeModelPlan()` requires valid block types, contiguous blocks that exactly fill the requested window, realistic block lengths, a focus block, and length-limited text. Invalid output is discarded and the template planner is used instead.
-- **No secret leakage in errors.** Provider failures are logged as a short message without request headers, response bodies, or keys. The client receives only a generic status.
-- **Safe request handling.** JSON body size is capped at 10 KB, responses are `Cache-Control: no-store`, AI calls time out after 25 seconds, and model input is clearly delimited as untrusted data.
-- **Security headers.** `next.config.ts` sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy`; `X-Powered-By` is disabled.
-- **Best-effort rate limiting.** `/api/plan` allows 12 requests per minute per client IP on a single warm server instance. This slows casual abuse but is **not** a globally shared limiter on serverless. For a high-traffic production app, add Vercel Firewall rate limiting or a durable store such as Upstash Redis.
-- **No persistence.** Plans and personal inputs are not written to a database, file, or log.
+## Tech stack
 
-If a key is ever exposed, revoke it in the provider dashboard immediately, create a new one, update it in Vercel, and redeploy. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full checklist.
+- **Frontend:** React 19, Vite 8, Tailwind CSS v4, TypeScript, lucide-react icons, react-markdown + remark-gfm
+- **Fonts:** Manrope and Instrument Serif, self-hosted via Fontsource (no external font requests)
+- **Backend:** Vercel Node.js serverless functions (`api/*.ts`) using the standard `Request`/`Response` API
+- **AI:** Google Gemini REST API (default model `gemini-2.5-flash`)
+- **Quality:** ESLint (TypeScript + React Hooks), Vitest unit tests, `tsc --noEmit`
+
+---
 
 ## Project structure
 
-```text
-dailymate-ai/
-├─ app/
-│  ├─ api/plan/route.ts        # POST /api/plan — the only server endpoint
-│  ├─ globals.css              # Design system + responsive styles
-│  ├─ icon.svg                 # Favicon
-│  ├─ layout.tsx               # Fonts, metadata, viewport
-│  └─ page.tsx                 # Renders the app shell
-├─ components/
-│  ├─ daily-mate-app.tsx       # Page layout: header, hero, principles, footer
-│  ├─ hero-preview.tsx         # Decorative sample-day preview
-│  ├─ logo.tsx                 # Brand mark
-│  ├─ plan-result.tsx          # Empty / loading / generated plan states
-│  └─ planner.tsx              # Client-side form + API request state
-├─ docs/
-│  └─ DEPLOYMENT.md            # Step-by-step GitHub + Vercel guide
-├─ lib/
-│  ├─ ai-plan.ts               # Server-only AI provider integration
-│  ├─ demo-plan.ts             # Built-in Smart template planner
-│  ├─ plan.ts                  # Shared types, validation, formatting
-│  └─ rate-limit.ts            # Best-effort in-memory rate limiter
-├─ tests/
-│  └─ plan.test.ts             # Vitest unit tests
-├─ .editorconfig
-├─ .env.example                # Blank template for local env values
-├─ .gitignore
-├─ .nvmrc                      # Node 24
-├─ eslint.config.mjs
-├─ next.config.ts              # Security headers
-├─ package.json
-├─ tsconfig.json
-├─ vercel.json                 # Minimal Vercel framework hint
-└─ vitest.config.mts
+```
+api/
+  chat.ts, write.ts, study.ts, summarize.ts   Serverless POST endpoints
+  _lib/                                        Shared server helpers (not public routes)
+    gemini.ts      Gemini REST client + typed errors
+    prompts.ts     System/user prompts for every tool
+    http.ts        JSON responses, error mapping, body limits
+    validate.ts    Small input-validation helpers
+    rate-limit.ts  In-memory per-IP rate limiter
+src/
+  App.tsx                  App shell, hash routing, layout
+  index.css                Tailwind v4 theme tokens, dark mode, animations, markdown styles
+  components/
+    dashboard/             Dashboard view
+    chat/                  Chat view, empty state, bubbles, composer
+    writing/               Writing assistant view
+    planner/               Daily planner view
+    study/                 Study helper view
+    summarize/             Summarizer view
+    layout/                Sidebar + top bar
+    ui/                    Logo, Markdown, CopyButton, pills, selects, output panel
+  hooks/                   useChats, useTasks, useAiTask, useTheme, useHashRoute
+  lib/                     API client, storage helpers, formatting, types
+tests/                     Vitest suites for API routes, Gemini client, prompts, storage, formatting
+docs/DEPLOYMENT.md         Step-by-step Vercel + Gemini deployment guide
 ```
 
-## Scripts
+---
+
+## Run locally
+
+Requirements: **Node.js 20.19+** (Node 24 is used in `.nvmrc`) and npm.
+
+```powershell
+npm install
+Copy-Item .env.example .env.local
+```
+
+Open `.env.local` and add your Gemini API key (create one for free at <https://aistudio.google.com/apikey>):
+
+```dotenv
+GEMINI_API_KEY=your_key_here
+```
+
+Then start the dev server:
+
+```powershell
+npm run dev
+```
+
+Open <http://localhost:3000>. In development, Vite forwards `/api/*` requests to the same serverless handlers in `api/` via a small dev-only middleware in `vite.config.ts`, so the app behaves like production.
+
+> You can run the UI and the Daily Planner without a key. AI tools will show a friendly "AI isn't configured yet" message until `GEMINI_API_KEY` is set.
+
+---
+
+## Environment variables
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Yes (for AI features) | Server-side key from Google AI Studio. Sent to Gemini only in the `x-goog-api-key` header. |
+| `GEMINI_MODEL` | No | Overrides the model. Default: `gemini-2.5-flash`. |
+| `GEMINI_BASE_URL` | No | Only for testing against a compatible mock endpoint. HTTPS required (HTTP allowed for localhost). Leave unset in production. |
+
+None of these variables use the `VITE_` prefix, so Vite never inlines them into the browser bundle.
+
+---
+
+## Available scripts
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Start the local development server at `http://localhost:3000`. |
-| `npm run build` | Create an optimized production build. |
-| `npm run start` | Serve the production build locally (run `npm run build` first). |
-| `npm run lint` | Run ESLint with the Next.js Core Web Vitals + TypeScript rules. |
-| `npm run typecheck` | Run the TypeScript compiler with no output files. |
-| `npm test` | Run the Vitest test suite once. |
+| `npm run dev` | Start the local dev server at <http://localhost:3000> (UI + local API middleware). |
+| `npm run build` | Type-check and build the production site into `dist/`. |
+| `npm run preview` | Preview the built frontend locally. |
+| `npm run lint` | Run ESLint over the project. |
+| `npm run typecheck` | Run TypeScript in no-emit mode. |
+| `npm test` | Run the Vitest suite once. |
+| `npm run test:watch` | Run Vitest in watch mode. |
 
-## Deploying to GitHub and Vercel
+---
 
-The project is ready for a GitHub → Vercel Git integration:
+## API routes
 
-1. Create an empty GitHub repository (no README, `.gitignore`, or license).
-2. Push this project's `main` branch to GitHub.
-3. Import the repository at [vercel.com/new](https://vercel.com/new). Vercel auto-detects Next.js.
-4. Optionally add `OPENAI_API_KEY` in Vercel's Environment Variables.
-5. Deploy.
+All routes accept `POST` with `Content-Type: application/json` and return `{ "text": "..." }` on success or `{ "error": "...", "code": "..." }` on failure. They send `Cache-Control: no-store` and allow up to 30 requests per minute per IP per route (in-memory, best-effort).
 
-Once imported, **every push to `main` automatically creates a Production deployment**, and pushes to other branches or pull requests create Preview deployments. No GitHub Actions workflow or Vercel CLI is required.
+| Route | Body | Limits |
+| --- | --- | --- |
+| `/api/chat` | `{ messages: [{ role: "user" \| "assistant", content }] }` | 1–24 messages, last must be `user`; user message ≤ 4,000 chars; assistant message ≤ 8,000 chars; 128 KB payload. |
+| `/api/write` | `{ mode, tone?, details, context? }` | `mode`: `email \| application \| social \| blog \| grammar`; `tone`: `professional \| friendly \| formal \| persuasive \| warm \| concise` (ignored for grammar); `details` 5–6,000 chars; `context` ≤ 2,000 chars; 32 KB payload. |
+| `/api/study` | `{ mode, level?, topic, context?, count? }` | `mode`: `explain \| question \| notes \| practice`; `level`: `middle \| high \| college \| exam` (default `high`); `topic` 3–4,000 chars; `context` ≤ 4,000 chars; `count` 3–10 for practice (default 6); 48 KB payload. |
+| `/api/summarize` | `{ text, focus? }` | `text` 30–15,000 chars; `focus`: `both \| summary \| points` (default `both`); 80 KB payload. |
 
-Follow the complete walkthrough — including every command and how to verify automatic deployments — in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
+Common error codes: `VALIDATION` (400), `PAYLOAD_TOO_LARGE` (413), `RATE_LIMITED` (429), `AI_NOT_CONFIGURED` (503), `AI_AUTH` (502), `AI_BUSY` (429), `AI_BLOCKED` (422), `AI_EMPTY` / `AI_UPSTREAM` / `AI_UNREACHABLE` (502), `AI_TIMEOUT` (504).
 
-## Troubleshooting
+---
 
-| Symptom | Fix |
-| --- | --- |
-| The plan badge says **Smart template** but you configured a key | Confirm `OPENAI_API_KEY` is set for the environment you are viewing (Production vs Preview), then redeploy. Check Vercel Function logs for `[DailyMate] AI plan failed` to see the short reason. |
-| `npm run build` fails with a Node version error | Use Node.js 20.9 or newer; Node 24 is recommended (`.nvmrc`). |
-| A Vercel deployment did not trigger | Confirm the push went to `main` and that **Project → Settings → Git → Production Branch** is `main`. |
-| `429` from `/api/plan` | The in-memory rate limit was reached (12 requests/minute). Wait a minute and try again. |
-| Microsoft Edge / Chrome shows an old version after deploy | Hard-refresh (`Ctrl + Shift + R`). Vercel serves the newest production deployment at your production URL. |
-| You see a Git author you did not expect on the first commit | See the Git identity note in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#git-identity). |
+## Testing
+
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+The Vitest suite covers the Gemini client error handling, every API route's validation and prompts, client API error handling, chat/task storage sanitising and formatting helpers. All tests mock `fetch`, so no real API key or network access is needed.
+
+---
+
+## Deploying and updating
+
+The repo is connected to the existing Vercel project **dailymate-ai**; pushing to `main` triggers a new production deployment.
+
+1. Add `GEMINI_API_KEY` in **Vercel → Project → Settings → Environment Variables** (Production and Preview), then **redeploy**.
+2. Push changes from VS Code (Source Control → Commit → Sync/Push) or with Git.
+3. Watch the deployment finish in the Vercel dashboard, then open <https://dailymate-ai-lilac.vercel.app>.
+
+Full beginner-friendly instructions, verification steps and troubleshooting are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

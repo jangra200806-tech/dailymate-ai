@@ -11,13 +11,11 @@
 # Testing
 /coverage
 
-# Next.js
-/.next/
-/out/
-/build
-
-# Production
+# Production build
 /dist
+
+# Vite cache
+.vite/
 
 # Local tooling
 .DS_Store
@@ -44,4 +42,3 @@ yarn-error.log*
 
 # TypeScript
 *.tsbuildinfo
-next-env.d.ts
