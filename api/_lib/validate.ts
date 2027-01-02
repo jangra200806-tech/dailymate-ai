@@ -1,4 +1,4 @@
-import { HttpError } from "./http";
+import { HttpError } from "./http.js";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

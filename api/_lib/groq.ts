@@ -1,26 +1,26 @@
 /**
- * Server-only Gemini integration.
+ * Server-only Groq integration (OpenAI-compatible Chat Completions).
  *
  * The API key is read from the server process environment at request time. It
- * is sent only in the `x-goog-api-key` header to the Gemini endpoint and is
- * never returned to the browser, logged, or embedded in error messages.
+ * is sent only in the `Authorization` header to the Groq endpoint and is never
+ * returned to the browser, logged, or embedded in error messages.
  */
 
-export type GeminiRole = "user" | "assistant";
+export type ChatRole = "user" | "assistant";
 
-export type GeminiMessage = {
-  role: GeminiRole;
+export type ChatMessage = {
+  role: ChatRole;
   content: string;
 };
 
 export type GenerateOptions = {
   system: string;
-  messages: GeminiMessage[];
+  messages: ChatMessage[];
   temperature?: number;
   maxOutputTokens?: number;
 };
 
-export type GeminiErrorCode =
+export type AiErrorCode =
   | "AI_NOT_CONFIGURED"
   | "AI_TIMEOUT"
   | "AI_UNREACHABLE"
@@ -30,8 +30,8 @@ export type GeminiErrorCode =
   | "AI_EMPTY"
   | "AI_UPSTREAM";
 
-export class GeminiError extends Error {
-  readonly code: GeminiErrorCode;
+export class AiError extends Error {
+  readonly code: AiErrorCode;
   /** HTTP status this server should return to the browser. */
   readonly status: number;
   /** Safe, friendly message shown to the user. */
@@ -39,9 +39,9 @@ export class GeminiError extends Error {
   /** Short internal detail for server logs (never contains secrets or user text). */
   readonly logDetail: string;
 
-  constructor(code: GeminiErrorCode, status: number, userMessage: string, logDetail: string) {
+  constructor(code: AiErrorCode, status: number, userMessage: string, logDetail: string) {
     super(logDetail);
-    this.name = "GeminiError";
+    this.name = "AiError";
     this.code = code;
     this.status = status;
     this.userMessage = userMessage;
@@ -49,22 +49,22 @@ export class GeminiError extends Error {
   }
 }
 
-const DEFAULT_MODEL = "gemini-2.5-flash";
-const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+const DEFAULT_MODEL = "openai/gpt-oss-120b";
+const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
 const REQUEST_TIMEOUT_MS = 30_000;
 
-type GeminiConfig = {
+type GroqConfig = {
   apiKey: string;
   model: string;
   baseUrl: string;
 };
 
-export function isGeminiConfigured(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY?.trim());
+export function isAiConfigured(): boolean {
+  return Boolean(process.env.GROQ_API_KEY?.trim());
 }
 
 function resolveBaseUrl(): string {
-  const raw = process.env.GEMINI_BASE_URL?.trim();
+  const raw = process.env.GROQ_BASE_URL?.trim();
   if (!raw) return DEFAULT_BASE_URL;
 
   try {
@@ -80,16 +80,16 @@ function resolveBaseUrl(): string {
   }
 
   console.warn(
-    "[DailyMate] GEMINI_BASE_URL must be HTTPS (localhost HTTP is allowed for testing). Using the default Gemini endpoint.",
+    "[DailyMate] GROQ_BASE_URL must be HTTPS (localhost HTTP is allowed for testing). Using the default Groq endpoint.",
   );
   return DEFAULT_BASE_URL;
 }
 
-function getConfig(): GeminiConfig | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+function getConfig(): GroqConfig | null {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) return null;
 
-  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+  const model = process.env.GROQ_MODEL?.trim() || DEFAULT_MODEL;
 
   return {
     apiKey,
@@ -102,17 +102,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function statusError(status: number): GeminiError {
+function statusError(status: number): AiError {
   if (status === 401 || status === 403) {
-    return new GeminiError(
+    return new AiError(
       "AI_AUTH",
       502,
-      "The AI service rejected the server's credentials. Check GEMINI_API_KEY and redeploy.",
+      "The AI service rejected the server's credentials. Check GROQ_API_KEY and redeploy.",
       `upstream HTTP ${status}`,
     );
   }
   if (status === 429) {
-    return new GeminiError(
+    return new AiError(
       "AI_BUSY",
       429,
       "The AI service is busy right now. Please wait a moment and try again.",
@@ -120,22 +120,30 @@ function statusError(status: number): GeminiError {
     );
   }
   if (status === 404) {
-    return new GeminiError(
+    return new AiError(
       "AI_UPSTREAM",
       502,
-      "The configured AI model is not available. Check GEMINI_MODEL and redeploy.",
+      "The configured AI model is not available. Check GROQ_MODEL and redeploy.",
+      `upstream HTTP ${status}`,
+    );
+  }
+  if (status === 413) {
+    return new AiError(
+      "AI_UPSTREAM",
+      502,
+      "That request is too large for the AI model. Try shortening your input.",
       `upstream HTTP ${status}`,
     );
   }
   if (status === 400 || status === 422) {
-    return new GeminiError(
+    return new AiError(
       "AI_UPSTREAM",
       502,
       "The AI service couldn't process that request. Try rephrasing or shortening it.",
       `upstream HTTP ${status}`,
     );
   }
-  return new GeminiError(
+  return new AiError(
     "AI_UPSTREAM",
     502,
     "The AI service is having trouble right now. Please try again in a moment.",
@@ -143,18 +151,11 @@ function statusError(status: number): GeminiError {
   );
 }
 
-const BLOCKED_FINISH_REASONS = new Set([
-  "SAFETY",
-  "RECITATION",
-  "PROHIBITED_CONTENT",
-  "BLOCKLIST",
-  "SPII",
-  "IMAGE_SAFETY",
-]);
+const BLOCKED_FINISH_REASONS = new Set(["content_filter", "safety", "blocklist"]);
 
 function extractText(payload: unknown): string {
   if (!isRecord(payload)) {
-    throw new GeminiError(
+    throw new AiError(
       "AI_UPSTREAM",
       502,
       "The AI service returned an unexpected response. Please try again.",
@@ -162,68 +163,67 @@ function extractText(payload: unknown): string {
     );
   }
 
-  const feedback = payload.promptFeedback;
-  if (
-    isRecord(feedback) &&
-    typeof feedback.blockReason === "string" &&
-    feedback.blockReason &&
-    feedback.blockReason !== "BLOCK_REASON_UNSPECIFIED"
-  ) {
-    throw new GeminiError(
-      "AI_BLOCKED",
-      422,
-      "The AI couldn't respond to that request. Try rephrasing it.",
-      `prompt blocked (${feedback.blockReason})`,
-    );
-  }
-
-  const candidates = payload.candidates;
-  if (!Array.isArray(candidates) || candidates.length === 0) {
-    throw new GeminiError(
-      "AI_EMPTY",
-      502,
-      "The AI returned an empty response. Please try again.",
-      "no candidates",
-    );
-  }
-
-  const candidate: unknown = candidates[0];
-  if (!isRecord(candidate)) {
-    throw new GeminiError(
+  if (payload.error !== undefined && payload.error !== null) {
+    throw new AiError(
       "AI_UPSTREAM",
       502,
       "The AI service returned an unexpected response. Please try again.",
-      "candidate was not an object",
+      "response included an error",
     );
   }
 
-  const content = candidate.content;
-  const parts = isRecord(content) && Array.isArray(content.parts) ? content.parts : [];
-  const text = parts
-    .map((part) => (isRecord(part) && part.thought !== true && typeof part.text === "string" ? part.text : ""))
-    .join("")
-    .trim();
+  const choices = payload.choices;
+  if (!Array.isArray(choices) || choices.length === 0) {
+    throw new AiError(
+      "AI_EMPTY",
+      502,
+      "The AI returned an empty response. Please try again.",
+      "no choices",
+    );
+  }
 
-  const finishReason = typeof candidate.finishReason === "string" ? candidate.finishReason : "";
+  const choice: unknown = choices[0];
+  if (!isRecord(choice)) {
+    throw new AiError(
+      "AI_UPSTREAM",
+      502,
+      "The AI service returned an unexpected response. Please try again.",
+      "choice was not an object",
+    );
+  }
+
+  const message = choice.message;
+  let rawText = "";
+  if (isRecord(message)) {
+    if (typeof message.content === "string") {
+      rawText = message.content;
+    } else if (Array.isArray(message.content)) {
+      rawText = message.content
+        .map((part) => (isRecord(part) && typeof part.text === "string" ? part.text : ""))
+        .join("");
+    }
+  }
+  const text = rawText.trim();
+  const finishReason = typeof choice.finish_reason === "string" ? choice.finish_reason : "";
 
   if (!text) {
     if (BLOCKED_FINISH_REASONS.has(finishReason)) {
-      throw new GeminiError(
+      throw new AiError(
         "AI_BLOCKED",
         422,
         "The AI couldn't respond to that request. Try rephrasing it.",
         `finish reason ${finishReason}`,
       );
     }
-    if (finishReason === "MAX_TOKENS") {
-      throw new GeminiError(
+    if (finishReason === "length") {
+      throw new AiError(
         "AI_UPSTREAM",
         502,
         "The AI response was cut off before it finished. Try a shorter or simpler request.",
-        "finish reason MAX_TOKENS with no text",
+        "finish reason length with no text",
       );
     }
-    throw new GeminiError(
+    throw new AiError(
       "AI_EMPTY",
       502,
       "The AI returned an empty response. Please try again.",
@@ -235,21 +235,25 @@ function extractText(payload: unknown): string {
 }
 
 /**
- * Ask Gemini to generate a response. Throws a GeminiError on any problem; the
- * HTTP helper converts it into a safe JSON error response.
+ * Ask Groq to generate a response. Throws an AiError on any problem; the HTTP
+ * helper converts it into a safe JSON error response.
  */
 export async function generateText(options: GenerateOptions): Promise<string> {
   const config = getConfig();
   if (!config) {
-    throw new GeminiError(
+    throw new AiError(
       "AI_NOT_CONFIGURED",
       503,
-      "AI isn't configured yet. Add GEMINI_API_KEY in your Vercel project settings, then redeploy.",
-      "missing GEMINI_API_KEY",
+      "AI isn't configured yet. Add GROQ_API_KEY in your Vercel project settings, then redeploy.",
+      "missing GROQ_API_KEY",
     );
   }
 
-  const url = `${config.baseUrl}/models/${encodeURIComponent(config.model)}:generateContent`;
+  const url = `${config.baseUrl}/chat/completions`;
+  const messages: Record<string, string>[] = [
+    { role: "system", content: options.system },
+    ...options.messages.map((message) => ({ role: message.role, content: message.content })),
+  ];
 
   let response: Response;
   try {
@@ -258,32 +262,27 @@ export async function generateText(options: GenerateOptions): Promise<string> {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
-        "x-goog-api-key": config.apiKey,
+        Authorization: `Bearer ${config.apiKey}`,
       },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: options.system }] },
-        contents: options.messages.map((message) => ({
-          role: message.role === "assistant" ? "model" : "user",
-          parts: [{ text: message.content }],
-        })),
-        generationConfig: {
-          temperature: options.temperature ?? 0.7,
-          maxOutputTokens: options.maxOutputTokens ?? 4096,
-        },
+        model: config.model,
+        messages,
+        temperature: options.temperature ?? 0.7,
+        max_completion_tokens: options.maxOutputTokens ?? 4096,
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (error) {
     if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
-      throw new GeminiError(
+      throw new AiError(
         "AI_TIMEOUT",
         504,
         "The AI took too long to respond. Please try again.",
         "request timed out",
       );
     }
-    throw new GeminiError(
+    throw new AiError(
       "AI_UNREACHABLE",
       502,
       "Couldn't reach the AI service. Please check your connection and try again.",
@@ -299,7 +298,7 @@ export async function generateText(options: GenerateOptions): Promise<string> {
   try {
     payload = await response.json();
   } catch {
-    throw new GeminiError(
+    throw new AiError(
       "AI_UPSTREAM",
       502,
       "The AI service returned an unexpected response. Please try again.",

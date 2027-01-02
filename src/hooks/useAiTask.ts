@@ -64,6 +64,13 @@ export function useAiTask<TBody>(runRequest: (body: TBody, signal: AbortSignal) 
     }
   }, [execute, state.status]);
 
+  /** Run the most recent request again to get a fresh version of the output. */
+  const regenerate = useCallback(() => {
+    if (lastBodyRef.current !== null && state.status === "success") {
+      void execute(lastBodyRef.current);
+    }
+  }, [execute, state.status]);
+
   /** Clear the result and forget the last request. */
   const reset = useCallback(() => {
     runIdRef.current += 1;
@@ -73,5 +80,5 @@ export function useAiTask<TBody>(runRequest: (body: TBody, signal: AbortSignal) 
     setState(INITIAL_STATE);
   }, []);
 
-  return { ...state, execute, retry, reset };
+  return { ...state, execute, retry, regenerate, reset };
 }

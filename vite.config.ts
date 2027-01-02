@@ -89,7 +89,13 @@ export default defineConfig(({ mode }) => {
   // process.env when API handlers run in the local dev middleware. These keys
   // are never exposed to the client bundle (no VITE_ prefix).
   const env = loadEnv(mode, process.cwd(), "");
-  for (const key of ["GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_BASE_URL"]) {
+  for (const key of [
+    "GROQ_API_KEY",
+    "GROQ_MODEL",
+    "GROQ_BASE_URL",
+    "SERPAPI_KEY",
+    "SERPAPI_BASE_URL",
+  ]) {
     if (env[key] && !process.env[key]) {
       process.env[key] = env[key];
     }

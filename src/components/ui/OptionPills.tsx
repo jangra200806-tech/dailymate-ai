@@ -46,7 +46,7 @@ export function OptionPills<T extends string>({
               "flex items-center gap-2 rounded-2xl border px-3 py-2.5 text-left text-[13px] font-semibold transition-all duration-200 active:scale-[0.98]",
               active
                 ? "border-brand bg-brand text-on-brand shadow-pop"
-                : "border-line bg-surface text-ink-soft hover:border-line-strong hover:bg-surface-2 hover:text-ink",
+                : "border-line bg-surface text-ink-soft hover:border-line-strong hover:bg-surface-2 hover:text-ink hover:shadow-glow-emerald",
             )}
           >
             {Icon ? (

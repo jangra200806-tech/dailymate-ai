@@ -7,6 +7,22 @@ export type ChatTurn = {
   content: string;
 };
 
+export type ChatSource = {
+  title: string;
+  url: string;
+  snippet?: string;
+};
+
+export type ChatReply = {
+  text: string;
+  sources: ChatSource[];
+};
+
+export type ChatRequestOptions = {
+  webSearch?: boolean;
+  signal?: AbortSignal;
+};
+
 export const WRITING_MODES = ["email", "application", "social", "blog", "grammar"] as const;
 export type WritingMode = (typeof WRITING_MODES)[number];
 
@@ -20,7 +36,7 @@ export type WritingPayload = {
   context?: string;
 };
 
-export const STUDY_MODES = ["explain", "question", "notes", "practice"] as const;
+export const STUDY_MODES = ["explain", "question", "notes", "practice", "mcq"] as const;
 export type StudyMode = (typeof STUDY_MODES)[number];
 
 export const STUDY_LEVELS = ["middle", "high", "college", "exam"] as const;
@@ -34,7 +50,7 @@ export type StudyPayload = {
   count?: number;
 };
 
-export const SUMMARY_FOCUS = ["both", "summary", "points"] as const;
+export const SUMMARY_FOCUS = ["both", "summary", "points", "notes"] as const;
 export type SummaryFocus = (typeof SUMMARY_FOCUS)[number];
 
 export type SummaryPayload = {

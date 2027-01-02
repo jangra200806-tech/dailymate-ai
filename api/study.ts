@@ -1,13 +1,13 @@
-import { generateText } from "./_lib/gemini";
-import { handleAiRequest, HttpError } from "./_lib/http";
+import { generateText } from "./_lib/groq.js";
+import { handleAiRequest, HttpError } from "./_lib/http.js";
 import {
   STUDY_LEVELS,
   STUDY_MODES,
   buildStudyPrompt,
   type StudyLevel,
   type StudyMode,
-} from "./_lib/prompts";
-import { isRecord, readEnum, readInteger, readOptionalString, readString } from "./_lib/validate";
+} from "./_lib/prompts.js";
+import { isRecord, readEnum, readInteger, readOptionalString, readString } from "./_lib/validate.js";
 
 /**
  * POST /api/study — Study Helper.
@@ -27,14 +27,21 @@ export async function POST(request: Request): Promise<Response> {
     });
 
     const topic = readString(body.topic, {
-      label: mode === "question" ? "Study question" : mode === "practice" ? "Practice topic" : "Topic",
+      label:
+        mode === "question"
+          ? "Study question"
+          : mode === "mcq"
+            ? "MCQ topic"
+            : mode === "practice"
+              ? "Practice topic"
+              : "Topic",
       min: 3,
       max: 4000,
     });
     const context = readOptionalString(body.context, { label: "Course context", max: 4000 });
 
     const count =
-      mode === "practice"
+      mode === "practice" || mode === "mcq"
         ? readInteger(body.count, { label: "Number of questions", min: 3, max: 10, fallback: 6 })
         : undefined;
 

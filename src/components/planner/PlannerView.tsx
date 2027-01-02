@@ -27,6 +27,7 @@ type Props = {
 };
 
 type Filter = "all" | "open" | "done";
+type PriorityFilter = "all" | TaskPriority;
 
 const PRIORITY_OPTIONS: readonly PillOption<TaskPriority>[] = [
   { value: "high", label: "High" },
@@ -60,16 +61,31 @@ export function PlannerView({ tasks }: Props) {
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<TaskPriority>("medium");
   const [filter, setFilter] = useState<Filter>("all");
+  const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftPriority, setDraftPriority] = useState<TaskPriority>("medium");
   const addInputRef = useRef<HTMLInputElement>(null);
 
-  const visibleTasks = useMemo(() => {
+  const statusTasks = useMemo(() => {
     if (filter === "open") return allTasks.filter((task) => !task.completed);
     if (filter === "done") return allTasks.filter((task) => task.completed);
     return allTasks;
   }, [allTasks, filter]);
+
+  const visibleTasks = useMemo(
+    () =>
+      priorityFilter === "all"
+        ? statusTasks
+        : statusTasks.filter((task) => task.priority === priorityFilter),
+    [priorityFilter, statusTasks],
+  );
+
+  const filterPriorityCounts = useMemo(() => {
+    const counts: Record<TaskPriority, number> = { high: 0, medium: 0, low: 0 };
+    for (const task of statusTasks) counts[task.priority] += 1;
+    return counts;
+  }, [statusTasks]);
 
   const priorityCounts = useMemo(() => {
     const counts: Record<TaskPriority, { open: number; total: number }> = {
@@ -120,23 +136,37 @@ export function PlannerView({ tasks }: Props) {
     { value: "done", label: "Done", count: stats.completed },
   ];
 
+  const priorityFilterOptions: readonly { value: PriorityFilter; label: string; count: number; dot?: string }[] = [
+    { value: "all", label: "All", count: statusTasks.length },
+    ...PRIORITY_LEVELS.map((level) => ({
+      value: level,
+      label: PRIORITY_LABEL[level],
+      count: filterPriorityCounts[level],
+      dot: PRIORITY_DOT[level],
+    })),
+  ];
+
   const emptyTitle =
     allTasks.length === 0
       ? "Your list is wide open"
-      : filter === "done"
-        ? "Nothing completed yet"
-        : filter === "open"
-          ? "No open tasks — nice work"
-          : "No tasks here";
+      : priorityFilter !== "all"
+        ? `No ${PRIORITY_LABEL[priorityFilter].toLowerCase()}-priority tasks here`
+        : filter === "done"
+          ? "Nothing completed yet"
+          : filter === "open"
+            ? "No open tasks — nice work"
+            : "No tasks here";
 
   const emptyDescription =
     allTasks.length === 0
       ? "Add your first task above. Small, specific tasks are the easiest to start."
-      : filter === "done"
-        ? "Tick something off and it will land here."
-        : filter === "open"
-          ? "Review what you've finished under Done, or add a new task above."
-          : "Try a different filter.";
+      : priorityFilter !== "all"
+        ? "Try another priority or status filter, or add a new task above."
+        : filter === "done"
+          ? "Tick something off and it will land here."
+          : filter === "open"
+            ? "Review what you've finished under Done, or add a new task above."
+            : "Try a different filter.";
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-7 sm:px-6 sm:pt-9 lg:px-8">
@@ -156,7 +186,7 @@ export function PlannerView({ tasks }: Props) {
           {/* Add a task */}
           <form
             onSubmit={handleAdd}
-            className="animate-fade-up rounded-[28px] border border-line bg-surface p-5 shadow-soft sm:p-6"
+            className="panel-card animate-fade-up rounded-[28px] border border-line bg-surface p-5 shadow-soft transition-colors duration-300 hover:border-line-strong sm:p-6"
           >
             <label htmlFor="new-task" className={labelClass}>
               Add a task
@@ -200,7 +230,7 @@ export function PlannerView({ tasks }: Props) {
           {/* Task list */}
           <section
             aria-labelledby="task-list-heading"
-            className="animate-fade-up rounded-[28px] border border-line bg-surface p-5 shadow-soft sm:p-6"
+            className="panel-card animate-fade-up rounded-[28px] border border-line bg-surface p-5 shadow-soft transition-colors duration-300 hover:border-line-strong sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="task-list-heading" className="text-[17px] font-extrabold tracking-tight text-ink">
@@ -230,7 +260,7 @@ export function PlannerView({ tasks }: Props) {
                         className={cn(
                           "rounded-full px-1.5 text-[10px] font-extrabold",
                           filter === item.value
-                            ? "bg-white/15 text-on-brand"
+                            ? "bg-on-brand/15 text-on-brand"
                             : "bg-surface-2 text-muted",
                         )}
                       >
@@ -245,6 +275,41 @@ export function PlannerView({ tasks }: Props) {
                     Clear done
                   </button>
                 ) : null}
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+                Priority
+              </span>
+              <div
+                role="group"
+                aria-label="Filter by priority"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {priorityFilterOptions.map((item) => {
+                  const active = priorityFilter === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setPriorityFilter(item.value)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition active:scale-[0.97]",
+                        active
+                          ? "border-brand bg-brand-soft text-brand-ink"
+                          : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink",
+                      )}
+                    >
+                      {item.dot ? (
+                        <span className={cn("size-1.5 rounded-full", item.dot)} aria-hidden="true" />
+                      ) : null}
+                      {item.label}
+                      <span className="text-[10px] font-extrabold opacity-70">{item.count}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -265,7 +330,7 @@ export function PlannerView({ tasks }: Props) {
                     return (
                       <li
                         key={task.id}
-                        className="animate-scale-in rounded-2xl border border-brand/40 bg-surface p-3 shadow-soft"
+                        className="panel-card animate-scale-in rounded-2xl border border-brand/40 bg-surface p-3 shadow-soft"
                       >
                         <form
                           onSubmit={(event) => {
@@ -328,10 +393,10 @@ export function PlannerView({ tasks }: Props) {
                     <li
                       key={task.id}
                       className={cn(
-                        "flex animate-fade-up items-start gap-3 rounded-2xl border px-3 py-3 transition sm:items-center sm:px-4",
+                        "flex animate-fade-up items-start gap-3 rounded-2xl border px-3 py-3 transition-all duration-200 sm:items-center sm:px-4",
                         task.completed
                           ? "border-line/70 bg-canvas/30"
-                          : "border-line bg-canvas/50 hover:border-line-strong hover:bg-canvas/80",
+                          : "border-line bg-canvas/50 hover:border-line-strong hover:bg-canvas/75 hover:shadow-glow-emerald",
                       )}
                     >
                       <button
@@ -443,7 +508,7 @@ export function PlannerView({ tasks }: Props) {
               aria-label="Task completion"
             >
               <div
-                className="h-full rounded-full bg-gradient-to-r from-brand to-accent transition-[width] duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-brand to-success transition-[width] duration-500"
                 style={{ width: `${percent}%` }}
               />
             </div>

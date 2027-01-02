@@ -1,9 +1,12 @@
 import type {
+  ChatReply,
+  ChatRequestOptions,
   ChatTurn,
   StudyPayload,
   SummaryPayload,
   WritingPayload,
 } from "./ai-types";
+import { sanitizeSources } from "./sources";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -52,11 +55,14 @@ async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): P
   }
 
   if (!response.ok) {
+    const code = isRecord(payload) && typeof payload.code === "string" ? payload.code : undefined;
+    if (import.meta.env.DEV) {
+      console.error(`[DailyMate] ${path} failed: ${response.status}${code ? ` (${code})` : ""}`);
+    }
     const message =
       isRecord(payload) && typeof payload.error === "string" && payload.error.trim()
         ? payload.error
         : "Something went wrong. Please try again.";
-    const code = isRecord(payload) && typeof payload.code === "string" ? payload.code : undefined;
     throw new ApiError(message, response.status, code);
   }
 
@@ -75,8 +81,27 @@ async function requestText(path: string, body: unknown, signal?: AbortSignal): P
   return payload.text;
 }
 
-export function requestChatReply(messages: ChatTurn[], signal?: AbortSignal): Promise<string> {
-  return requestText("/api/chat", { messages }, signal);
+export async function requestChatReply(
+  messages: ChatTurn[],
+  options: ChatRequestOptions = {},
+): Promise<ChatReply> {
+  const body: { messages: ChatTurn[]; webSearch?: boolean } = { messages };
+  if (options.webSearch) body.webSearch = true;
+
+  const payload = await postJson<{ text?: unknown; sources?: unknown }>(
+    "/api/chat",
+    body,
+    options.signal,
+  );
+
+  if (typeof payload.text !== "string" || !payload.text.trim()) {
+    throw new ApiError("The AI returned an empty response. Please try again.", 502, "EMPTY_RESPONSE");
+  }
+
+  return {
+    text: payload.text,
+    sources: sanitizeSources(payload.sources),
+  };
 }
 
 export function requestWriting(body: WritingPayload, signal?: AbortSignal): Promise<string> {

@@ -23,7 +23,7 @@ export function SelectField({ label, value, options, onChange, className }: Prop
           id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="w-full appearance-none rounded-2xl border border-line bg-canvas/50 px-4 py-3 pr-10 text-[15px] font-medium text-ink transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10 focus-visible:outline-none"
+          className="w-full appearance-none rounded-2xl border border-line bg-canvas/60 px-4 py-3 pr-10 text-[15px] font-medium text-ink shadow-[inset_0_1px_0_rgb(255_255_255_/_0.025)] transition duration-200 focus:border-brand/70 focus:bg-canvas/80 focus:outline-none focus:ring-4 focus:ring-brand/15 focus-visible:outline-none"
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>

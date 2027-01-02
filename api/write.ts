@@ -1,5 +1,5 @@
-import { generateText } from "./_lib/gemini";
-import { handleAiRequest, HttpError } from "./_lib/http";
+import { generateText } from "./_lib/groq.js";
+import { handleAiRequest, HttpError } from "./_lib/http.js";
 import {
   TONES,
   WRITING_FIELD_LABELS,
@@ -7,8 +7,8 @@ import {
   buildWritingPrompt,
   type Tone,
   type WritingMode,
-} from "./_lib/prompts";
-import { isRecord, readEnum, readOptionalString, readString } from "./_lib/validate";
+} from "./_lib/prompts.js";
+import { isRecord, readEnum, readOptionalString, readString } from "./_lib/validate.js";
 
 /**
  * POST /api/write — Writing Assistant.

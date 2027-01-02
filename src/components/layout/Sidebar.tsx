@@ -32,7 +32,7 @@ export function Sidebar({
       {/* Mobile backdrop */}
       <div
         className={cn(
-          "fixed inset-0 z-40 bg-black/55 backdrop-blur-sm transition-opacity duration-300 lg:hidden",
+          "fixed inset-0 z-40 bg-black/65 backdrop-blur-sm transition-opacity duration-300 lg:hidden",
           open ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         onClick={onClose}
@@ -43,7 +43,7 @@ export function Sidebar({
         id="app-sidebar"
         aria-label="Main navigation"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-sidebar-line bg-sidebar text-sidebar-ink transition-[transform,visibility] duration-300 ease-out lg:translate-x-0 lg:visible",
+          "sidebar-shell fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-sidebar-line text-sidebar-ink shadow-[18px_0_60px_-36px_rgb(0_0_0_/_0.95)] transition-[transform,visibility] duration-300 ease-out lg:translate-x-0 lg:visible",
           open ? "visible translate-x-0 shadow-2xl" : "invisible -translate-x-full",
         )}
       >
@@ -54,7 +54,7 @@ export function Sidebar({
               onNavigate("dashboard");
               onClose();
             }}
-            className="rounded-xl transition hover:opacity-90 active:scale-[0.98]"
+            className="rounded-xl transition-all duration-200 hover:opacity-95 hover:drop-shadow-[0_0_18px_rgb(255_138_76_/_0.25)] active:scale-[0.98]"
             aria-label="DailyMate AI — go to dashboard"
           >
             <Brand />
@@ -62,7 +62,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-9 place-items-center rounded-xl text-sidebar-muted transition hover:bg-sidebar-active hover:text-sidebar-ink lg:hidden"
+            className="grid size-9 place-items-center rounded-xl text-sidebar-muted transition-all duration-200 hover:bg-sidebar-active hover:text-sidebar-ink lg:hidden"
             aria-label="Close navigation menu"
           >
             <X size={18} aria-hidden="true" />
@@ -77,7 +77,7 @@ export function Sidebar({
               onNavigate("chat");
               onClose();
             }}
-            className="group flex w-full items-center justify-between gap-2 rounded-2xl bg-accent px-4 py-3 text-sm font-bold text-on-accent shadow-pop transition hover:bg-accent-hover active:scale-[0.98]"
+            className="group flex w-full items-center justify-between gap-2 rounded-2xl border border-accent/30 bg-accent px-4 py-3 text-sm font-bold text-on-accent shadow-pop transition-all duration-200 hover:-translate-y-px hover:bg-accent-hover hover:shadow-glow-orange active:scale-[0.98]"
           >
             <span className="flex items-center gap-2">
               <SquarePen size={17} aria-hidden="true" />
@@ -108,20 +108,30 @@ export function Sidebar({
                         onClose();
                       }}
                       className={cn(
-                        "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13.5px] font-semibold transition",
+                        "group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13.5px] font-semibold transition-all duration-200",
                         active
-                          ? "bg-sidebar-active text-sidebar-ink"
-                          : "text-sidebar-muted hover:bg-sidebar-active/60 hover:text-sidebar-ink",
+                          ? "bg-sidebar-active text-sidebar-ink shadow-[inset_2px_0_0_var(--accent)]"
+                          : "text-sidebar-muted hover:translate-x-0.5 hover:bg-sidebar-active/60 hover:text-sidebar-ink",
                       )}
                     >
                       <Icon
                         size={17}
                         aria-hidden="true"
-                        className={active ? "text-accent" : "opacity-80"}
+                        className={cn(
+                          "transition-all duration-200",
+                          active
+                            ? "scale-105 text-accent drop-shadow-[0_0_10px_rgb(255_138_76_/_0.45)]"
+                            : "opacity-80 group-hover:text-brand-ink group-hover:opacity-100",
+                        )}
                       />
-                      <span>{item.label}</span>
+                      <span className="transition-transform duration-200 group-hover:translate-x-0.5">
+                        {item.label}
+                      </span>
                       {active ? (
-                        <span className="ml-auto size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                        <span
+                          className="ml-auto size-1.5 rounded-full bg-accent shadow-[0_0_12px_rgb(255_138_76_/_0.85)]"
+                          aria-hidden="true"
+                        />
                       ) : null}
                     </button>
                   </li>
@@ -136,7 +146,7 @@ export function Sidebar({
                 Recent chats
               </p>
               {conversations.length > 0 ? (
-                <span className="rounded-full bg-sidebar-active px-2 py-0.5 text-[10px] font-bold text-sidebar-muted">
+                <span className="rounded-full border border-sidebar-line bg-sidebar-active px-2 py-0.5 text-[10px] font-bold text-sidebar-muted">
                   {conversations.length}
                 </span>
               ) : null}
@@ -154,8 +164,10 @@ export function Sidebar({
                     <li
                       key={conversation.id}
                       className={cn(
-                        "group flex items-center rounded-xl transition",
-                        isActive ? "bg-sidebar-active" : "hover:bg-sidebar-active/60",
+                        "group flex items-center rounded-xl transition-all duration-200",
+                        isActive
+                          ? "bg-sidebar-active shadow-[inset_2px_0_0_var(--accent)]"
+                          : "hover:bg-sidebar-active/60",
                       )}
                     >
                       <button
@@ -167,13 +179,17 @@ export function Sidebar({
                           onClose();
                         }}
                         className={cn(
-                          "flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-2 pl-3 text-left text-[13px] font-medium transition",
+                          "flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-2 pl-3 text-left text-[13px] font-medium transition-all duration-200",
                           isActive
                             ? "text-sidebar-ink"
-                            : "text-sidebar-muted group-hover:text-sidebar-ink",
+                            : "text-sidebar-muted group-hover:translate-x-0.5 group-hover:text-sidebar-ink",
                         )}
                       >
-                        <MessageCircle size={14} aria-hidden="true" className="shrink-0 opacity-70" />
+                        <MessageCircle
+                          size={14}
+                          aria-hidden="true"
+                          className="shrink-0 text-sidebar-muted/80 transition-colors group-hover:text-brand-ink"
+                        />
                         <span className="truncate">{conversation.title}</span>
                       </button>
                       <button
@@ -181,7 +197,7 @@ export function Sidebar({
                         onClick={() => onDeleteChat(conversation.id)}
                         aria-label={`Delete chat: ${conversation.title}`}
                         title="Delete chat"
-                        className="mr-1.5 grid size-7 shrink-0 place-items-center rounded-lg text-sidebar-muted opacity-70 transition hover:bg-red-400/15 hover:text-red-300 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                        className="mr-1.5 grid size-7 shrink-0 place-items-center rounded-lg text-sidebar-muted opacity-70 transition-all duration-200 hover:bg-red-400/15 hover:text-red-300 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                       >
                         <Trash2 size={13} aria-hidden="true" />
                       </button>
@@ -195,7 +211,7 @@ export function Sidebar({
 
         <div className="border-t border-sidebar-line px-5 py-4">
           <div className="flex items-center gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sidebar-2 text-accent">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-success/15 bg-sidebar-2 text-accent shadow-[0_0_22px_-10px_rgb(255_138_76_/_0.55)]">
               <Sparkles size={16} aria-hidden="true" />
             </span>
             <div className="min-w-0">

@@ -1,11 +1,16 @@
-import type { ChatRole } from "./ai-types";
+import type { ChatRole, ChatSource } from "./ai-types";
 import { createId } from "./format";
+import { sanitizeSources } from "./sources";
 
 export type ChatMessage = {
   id: string;
   role: ChatRole;
   content: string;
   createdAt: number;
+  /** Web sources cited by an assistant reply when web search was used. */
+  sources?: ChatSource[];
+  /** Whether the reply was produced with web search, used when regenerating. */
+  webSearch?: boolean;
 };
 
 export type Conversation = {
@@ -39,12 +44,21 @@ export function createConversation(now = Date.now()): Conversation {
   };
 }
 
-export function createMessage(role: ChatRole, content: string, now = Date.now()): ChatMessage {
+export function createMessage(
+  role: ChatRole,
+  content: string,
+  now = Date.now(),
+  sources?: readonly ChatSource[],
+  webSearch?: boolean,
+): ChatMessage {
+  const cleanSources = role === "assistant" ? sanitizeSources(sources) : [];
   return {
     id: createId(role === "user" ? "msg" : "reply"),
     role,
     content,
     createdAt: now,
+    ...(cleanSources.length > 0 ? { sources: cleanSources } : {}),
+    ...(role === "assistant" && webSearch === true ? { webSearch: true } : {}),
   };
 }
 
@@ -104,7 +118,16 @@ function sanitizeMessage(value: unknown): ChatMessage | null {
   const createdAt = readTimestamp(value.createdAt);
   if (createdAt === null) return null;
 
-  return { id: value.id, role: value.role, content: value.content, createdAt };
+  const sources = value.role === "assistant" ? sanitizeSources(value.sources) : [];
+  const webSearch = value.role === "assistant" && value.webSearch === true;
+  return {
+    id: value.id,
+    role: value.role,
+    content: value.content,
+    createdAt,
+    ...(sources.length > 0 ? { sources } : {}),
+    ...(webSearch ? { webSearch: true } : {}),
+  };
 }
 
 function sanitizeConversation(value: unknown): Conversation | null {

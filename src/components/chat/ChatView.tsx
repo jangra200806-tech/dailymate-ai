@@ -3,6 +3,7 @@ import {
   ArrowUp,
   CalendarRange,
   CircleAlert,
+  Globe,
   Lightbulb,
   Lock,
   PenLine,
@@ -15,6 +16,7 @@ import type { ChatsController } from "@/hooks/useChats";
 import type { ChatMessage } from "@/lib/chat-store";
 import { cn } from "@/lib/cn";
 import { formatClock, greetingForHour } from "@/lib/format";
+import { getSourceDomain } from "@/lib/sources";
 import { CopyButton } from "../ui/CopyButton";
 import { Logo } from "../ui/Logo";
 import { Markdown } from "../ui/Markdown";
@@ -68,9 +70,12 @@ function ChatEmptyState({ onPick }: { onPick: (prompt: string) => void }) {
     <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-4 py-10 sm:px-6 sm:py-14">
       <h1 className="sr-only">AI Chat Assistant</h1>
       <div className="relative grid size-[72px] animate-fade-up place-items-center">
-        <span className="absolute inset-0 rounded-[24px] border border-dashed border-line-strong/80" />
-        <span className="absolute inset-[7px] rounded-[18px] bg-brand shadow-lift" />
-        <Logo size={44} className="relative rounded-xl bg-transparent text-on-brand" />
+        <span className="absolute inset-0 rounded-[24px] border border-dashed border-success/35" />
+        <span
+          className="absolute inset-[7px] rounded-[18px] border border-success/25 bg-[linear-gradient(135deg,#12251e_0%,#0d1916_70%)] shadow-[0_18px_50px_-20px_rgba(79,168,138,0.5)]"
+          aria-hidden="true"
+        />
+        <Logo size={44} className="relative rounded-xl bg-transparent text-success" />
       </div>
       <p
         className="mt-6 animate-fade-up text-[11px] font-bold uppercase tracking-[0.2em] text-accent"
@@ -79,7 +84,7 @@ function ChatEmptyState({ onPick }: { onPick: (prompt: string) => void }) {
         DailyMate AI · {greeting}
       </p>
       <h2
-        className="mt-2 max-w-xl animate-fade-up text-center font-display text-[2.35rem] leading-[1.08] text-ink sm:text-[3.1rem]"
+        className="mt-2 max-w-xl animate-fade-up text-center font-display text-[2.1rem] leading-[1.08] text-ink min-[380px]:text-[2.35rem] sm:text-[3.1rem]"
         style={{ animationDelay: "90ms" }}
       >
         What shall we <em className="italic text-accent">make of today?</em>
@@ -100,7 +105,12 @@ function ChatEmptyState({ onPick }: { onPick: (prompt: string) => void }) {
               key={suggestion.label}
               type="button"
               onClick={() => onPick(suggestion.prompt)}
-              className="group flex animate-fade-up items-start gap-3 rounded-2xl border border-line bg-surface p-4 text-left shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lift active:scale-[0.99]"
+              className={cn(
+                "panel-card group flex animate-fade-up items-start gap-3 rounded-2xl border border-line bg-surface p-4 text-left shadow-soft transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.99]",
+                index % 2 === 0
+                  ? "hover:border-accent/30 hover:shadow-glow-orange"
+                  : "hover:border-success/30 hover:shadow-glow-emerald",
+              )}
               style={{ animationDelay: `${170 + index * 55}ms` }}
             >
               <span
@@ -132,17 +142,60 @@ function ChatEmptyState({ onPick }: { onPick: (prompt: string) => void }) {
 
 function AssistantAvatar() {
   return (
-    <div className="mt-0.5 hidden size-9 shrink-0 place-items-center rounded-2xl border border-line bg-surface shadow-soft sm:grid">
-      <Logo size={26} className="rounded-lg bg-transparent text-brand" />
+    <div className="mt-0.5 hidden size-9 shrink-0 place-items-center rounded-2xl border border-success/20 bg-surface text-success shadow-soft sm:grid">
+      <Logo size={26} className="rounded-lg bg-transparent text-success" />
     </div>
   );
 }
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function SourceList({ sources }: { sources: NonNullable<ChatMessage["sources"]> }) {
+  return (
+    <div className="mt-3 border-t border-line/80 pt-3">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+        <Globe size={12} aria-hidden="true" />
+        Sources
+      </p>
+      <ol className="mt-2 grid gap-2">
+        {sources.map((source, index) => (
+          <li key={source.url} className="flex min-w-0 gap-2 text-[13px] leading-snug">
+            <span className="shrink-0 pt-px font-bold text-accent">{index + 1}.</span>
+            <div className="min-w-0">
+              <a
+                href={source.url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="break-words font-semibold text-ink underline decoration-line-strong/80 underline-offset-2 transition hover:text-brand-ink hover:decoration-brand"
+              >
+                {source.title}
+              </a>
+              <span className="ml-1.5 whitespace-nowrap text-[11px] text-muted">
+                {getSourceDomain(source.url)}
+              </span>
+              {source.snippet ? (
+                <p className="mt-0.5 line-clamp-2 break-words text-xs leading-relaxed text-ink-soft">
+                  {source.snippet}
+                </p>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+type MessageBubbleProps = {
+  message: ChatMessage;
+  canRegenerate: boolean;
+  isReplying: boolean;
+  onRegenerate: () => void;
+};
+
+function MessageBubble({ message, canRegenerate, isReplying, onRegenerate }: MessageBubbleProps) {
   if (message.role === "user") {
     return (
       <div className="flex animate-fade-up justify-end">
-        <div className="max-w-[88%] rounded-[24px] rounded-br-lg bg-brand px-4 py-3 text-[15px] leading-relaxed text-on-brand shadow-pop sm:max-w-[80%] sm:px-5">
+        <div className="user-bubble max-w-[88%] rounded-[24px] rounded-br-lg px-4 py-3 text-[15px] leading-relaxed text-on-brand shadow-pop sm:max-w-[80%] sm:px-5">
           <p className="whitespace-pre-wrap break-words">{message.content}</p>
         </div>
       </div>
@@ -150,7 +203,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   }
 
   return (
-    <div className="flex animate-fade-up gap-3">
+    <div className="ai-response-enter flex gap-3">
       <AssistantAvatar />
       <div className="min-w-0 flex-1">
         <div className="mb-1.5 flex items-center gap-2 sm:mb-2">
@@ -159,30 +212,48 @@ function MessageBubble({ message }: { message: ChatMessage }) {
           </span>
           <span className="text-[11px] text-muted">{formatClock(message.createdAt)}</span>
         </div>
-        <div className="rounded-[24px] rounded-tl-lg border border-line bg-surface px-4 py-3.5 shadow-soft sm:px-5 sm:py-4">
+        <div className="panel-card rounded-[24px] rounded-tl-lg border border-line bg-surface px-4 py-3.5 shadow-soft sm:px-5 sm:py-4">
           <Markdown content={message.content} />
+          {message.sources && message.sources.length > 0 ? (
+            <SourceList sources={message.sources} />
+          ) : null}
         </div>
-        <div className="mt-1.5 flex items-center gap-1">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
           <CopyButton text={message.content} label="Copy" />
+          {canRegenerate ? (
+            <button
+              type="button"
+              onClick={onRegenerate}
+              disabled={isReplying}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-muted transition hover:bg-surface-2 hover:text-ink active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted"
+            >
+              <RefreshCw size={13} aria-hidden="true" />
+              Regenerate
+            </button>
+          ) : null}
         </div>
       </div>
     </div>
   );
 }
 
-function TypingRow() {
+function TypingRow({ label, searching }: { label: string; searching: boolean }) {
   return (
     <div className="flex animate-fade-in gap-3" role="status">
       <AssistantAvatar />
-      <div>
+      <div className="min-w-0">
         <div className="mb-1.5 flex items-center gap-2 sm:mb-2">
           <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-ink">
             DailyMate
           </span>
         </div>
-        <div className="inline-flex items-center gap-2.5 rounded-[24px] rounded-tl-lg border border-line bg-surface px-4 py-3.5 text-ink-soft shadow-soft">
-          <TypingDots className="text-accent" />
-          <span className="text-sm font-medium">Thinking…</span>
+        <div className="panel-card inline-flex max-w-full items-center gap-2.5 rounded-[24px] rounded-tl-lg border border-success/20 bg-surface px-4 py-3.5 text-ink-soft shadow-soft">
+          {searching ? (
+            <Globe size={15} className="shrink-0 text-accent" aria-hidden="true" />
+          ) : (
+            <TypingDots className="text-accent" />
+          )}
+          <span className="text-sm font-medium">{label}</span>
         </div>
       </div>
     </div>
@@ -203,7 +274,7 @@ function ChatErrorRow({ message, onRetry }: { message: string; onRetry: () => vo
           <button
             type="button"
             onClick={onRetry}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-bold text-canvas transition hover:opacity-90 active:scale-95"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-bold text-canvas transition-all duration-200 hover:opacity-90 hover:shadow-glow-emerald active:scale-95"
           >
             <RefreshCw size={13} aria-hidden="true" />
             Try again
@@ -216,11 +287,19 @@ function ChatErrorRow({ message, onRetry }: { message: string; onRetry: () => vo
 
 type ComposerProps = {
   isReplying: boolean;
+  webSearch: boolean;
+  onToggleWebSearch: () => void;
   onSend: (text: string) => void;
   onStop: () => void;
 };
 
-function ChatComposer({ isReplying, onSend, onStop }: ComposerProps) {
+function ChatComposer({
+  isReplying,
+  webSearch,
+  onToggleWebSearch,
+  onSend,
+  onStop,
+}: ComposerProps) {
   const [value, setValue] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -247,48 +326,82 @@ function ChatComposer({ isReplying, onSend, onStop }: ComposerProps) {
             event.preventDefault();
             submit();
           }}
-          className="flex items-end gap-2 rounded-[26px] border border-line bg-surface p-2 pl-4 shadow-lift transition focus-within:border-brand/60 focus-within:ring-4 focus-within:ring-brand/10"
+          className="panel-card rounded-[26px] border border-line bg-surface p-2 shadow-lift transition-all duration-300 focus-within:border-brand/50 focus-within:shadow-glow-orange focus-within:ring-4 focus-within:ring-brand/10"
         >
-          <label htmlFor="chat-input" className="sr-only">
-            Message DailyMate
-          </label>
-          <textarea
-            id="chat-input"
-            ref={textareaRef}
-            rows={1}
-            value={value}
-            maxLength={MAX_MESSAGE_CHARS}
-            onChange={(event) => setValue(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                submit();
+          <div className="flex items-end gap-2 pl-2">
+            <label htmlFor="chat-input" className="sr-only">
+              Message DailyMate
+            </label>
+            <textarea
+              id="chat-input"
+              ref={textareaRef}
+              rows={1}
+              value={value}
+              maxLength={MAX_MESSAGE_CHARS}
+              onChange={(event) => setValue(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  submit();
+                }
+              }}
+              placeholder={
+                webSearch ? "Ask DailyMate with live web search…" : "Message DailyMate…"
               }
-            }}
-            placeholder="Message DailyMate…"
-            className="max-h-[200px] min-h-[44px] flex-1 resize-none bg-transparent py-3 text-[15px] leading-relaxed text-ink placeholder:text-muted focus:outline-none focus-visible:outline-none"
-          />
-          {isReplying ? (
+              className="max-h-[200px] min-h-[44px] min-w-0 flex-1 resize-none bg-transparent py-3 text-[15px] leading-relaxed text-ink placeholder:text-muted focus:outline-none focus-visible:outline-none"
+            />
+            {isReplying ? (
+              <button
+                type="button"
+                onClick={onStop}
+                aria-label="Stop generating"
+                title="Stop generating"
+                className="grid size-11 shrink-0 place-items-center rounded-2xl border border-line-strong bg-surface-2 text-ink transition-all duration-200 hover:border-accent/50 hover:text-accent hover:shadow-glow-orange active:scale-95"
+              >
+                <Square size={13} fill="currentColor" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!value.trim()}
+                aria-label="Send message"
+                title="Send message"
+                className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand text-on-brand shadow-pop transition-all duration-200 hover:bg-brand-hover hover:shadow-glow-orange active:scale-95 disabled:bg-surface-2 disabled:text-muted disabled:shadow-none"
+              >
+                <ArrowUp size={19} strokeWidth={2.4} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line/70 px-1.5 pb-0.5 pt-1.5">
             <button
               type="button"
-              onClick={onStop}
-              aria-label="Stop generating"
-              title="Stop generating"
-              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-ink text-canvas transition hover:opacity-90 active:scale-95"
+              role="switch"
+              aria-checked={webSearch}
+              onClick={onToggleWebSearch}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold transition active:scale-[0.97]",
+                webSearch
+                  ? "bg-brand-soft text-brand-ink"
+                  : "text-muted hover:bg-surface-2 hover:text-ink",
+              )}
             >
-              <Square size={13} fill="currentColor" aria-hidden="true" />
+              <Globe size={14} aria-hidden="true" />
+              Web search
+              <span
+                className={cn(
+                  "ml-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                  webSearch ? "bg-brand text-on-brand" : "bg-surface-2 text-muted",
+                )}
+              >
+                {webSearch ? "On" : "Off"}
+              </span>
             </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={!value.trim()}
-              aria-label="Send message"
-              title="Send message"
-              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand text-on-brand shadow-pop transition hover:bg-brand-hover active:scale-95 disabled:bg-surface-2 disabled:text-muted disabled:shadow-none"
-            >
-              <ArrowUp size={19} strokeWidth={2.4} aria-hidden="true" />
-            </button>
-          )}
+            <span className="text-[11px] text-muted">
+              {webSearch
+                ? "Live results via SerpAPI — sources will be shown."
+                : "Optional live sources when you need fresh info."}
+            </span>
+          </div>
         </form>
         <p className="mt-2 text-center text-[11px] text-muted">
           Enter to send · Shift + Enter for a new line · DailyMate can make mistakes, so double-check
@@ -300,11 +413,25 @@ function ChatComposer({ isReplying, onSend, onStop }: ComposerProps) {
 }
 
 export function ChatView({ chats }: { chats: ChatsController }) {
-  const { activeConversation, isReplying, error, sendMessage, retry, stop } = chats;
+  const {
+    activeConversation,
+    isReplying,
+    webSearchPending,
+    regeneratingId,
+    error,
+    sendMessage,
+    regenerate,
+    retry,
+    stop,
+  } = chats;
+  const [webSearch, setWebSearch] = useState(false);
+
   const messages = activeConversation?.messages ?? EMPTY_MESSAGES;
   const activeId = activeConversation?.id ?? "draft";
   const messageCount = messages.length;
   const lastMessageId = messages.at(-1)?.id ?? "";
+  const lastMessage = messages.at(-1);
+  const lastAssistantId = lastMessage?.role === "assistant" ? lastMessage.id : null;
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -317,6 +444,12 @@ export function ChatView({ chats }: { chats: ChatsController }) {
     });
   }, [activeId, messageCount, lastMessageId, isReplying, error]);
 
+  const typingLabel = webSearchPending
+    ? "Searching the web and thinking…"
+    : regeneratingId
+      ? "Regenerating reply…"
+      : "Thinking…";
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div
@@ -327,14 +460,22 @@ export function ChatView({ chats }: { chats: ChatsController }) {
         aria-live="polite"
       >
         {messages.length === 0 ? (
-          <ChatEmptyState onPick={(prompt) => sendMessage(prompt)} />
+          <ChatEmptyState onPick={(prompt) => sendMessage(prompt, { webSearch })} />
         ) : (
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pb-6 pt-6 sm:px-6 sm:pt-8">
             <h1 className="sr-only">AI Chat Assistant</h1>
             {messages.map((message) => (
-              <MessageBubble key={message.id} message={message} />
+              <MessageBubble
+                key={message.id}
+                message={message}
+                canRegenerate={message.id === lastAssistantId}
+                isReplying={isReplying}
+                onRegenerate={() => regenerate()}
+              />
             ))}
-            {isReplying ? <TypingRow /> : null}
+            {isReplying ? (
+              <TypingRow label={typingLabel} searching={webSearchPending} />
+            ) : null}
             {error && !isReplying ? <ChatErrorRow message={error} onRetry={retry} /> : null}
           </div>
         )}
@@ -342,7 +483,9 @@ export function ChatView({ chats }: { chats: ChatsController }) {
 
       <ChatComposer
         isReplying={isReplying}
-        onSend={(text) => sendMessage(text)}
+        webSearch={webSearch}
+        onToggleWebSearch={() => setWebSearch((prev) => !prev)}
+        onSend={(text) => sendMessage(text, { webSearch })}
         onStop={stop}
       />
     </div>

@@ -16,6 +16,7 @@ type Props = {
   text: string;
   error: string;
   onRetry: () => void;
+  onRegenerate?: () => void;
   onClear: () => void;
   loadingLabel: string;
   copyLabel?: string;
@@ -32,6 +33,7 @@ export function ToolOutputPanel({
   text,
   error,
   onRetry,
+  onRegenerate,
   onClear,
   loadingLabel,
   copyLabel = "Copy",
@@ -43,7 +45,11 @@ export function ToolOutputPanel({
   useEffect(() => {
     if (status !== "loading") return;
     if (window.matchMedia("(max-width: 1279px)").matches) {
-      panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      panelRef.current?.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      });
     }
   }, [status]);
 
@@ -52,22 +58,32 @@ export function ToolOutputPanel({
       ref={panelRef}
       aria-live="polite"
       aria-busy={status === "loading"}
-      className="flex min-h-[440px] scroll-mt-24 flex-col rounded-[28px] border border-line bg-surface p-5 shadow-soft sm:p-6 xl:sticky xl:top-24"
+      className="panel-card flex min-h-[440px] min-w-0 scroll-mt-24 flex-col rounded-[28px] border border-line bg-surface p-5 shadow-soft transition-colors duration-300 hover:border-line-strong sm:p-6 xl:sticky xl:top-24"
     >
       <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-xl bg-brand-soft text-brand-ink">
+          <span className="grid size-8 place-items-center rounded-xl border border-success/15 bg-brand-soft text-brand-ink shadow-[0_0_24px_-10px_rgba(79,168,138,0.5)]">
             {icon}
           </span>
           <h2 className="text-sm font-bold tracking-wide text-ink">{title}</h2>
         </div>
         {status === "success" ? (
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <CopyButton text={text} label={copyLabel} />
+            {onRegenerate ? (
+              <button
+                type="button"
+                onClick={onRegenerate}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-muted transition-all duration-200 hover:bg-surface-2 hover:text-ink active:scale-[0.97]"
+              >
+                <RefreshCw size={13} aria-hidden="true" />
+                Regenerate
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={onClear}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-muted transition hover:bg-surface-2 hover:text-ink active:scale-[0.97]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-muted transition-all duration-200 hover:bg-surface-2 hover:text-ink active:scale-[0.97]"
             >
               <RotateCcw size={13} aria-hidden="true" />
               Clear
@@ -84,9 +100,15 @@ export function ToolOutputPanel({
           <h3 className="mt-4 text-[15px] font-bold text-ink">{emptyTitle}</h3>
           <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-ink-soft">{emptyDescription}</p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold text-muted">
-            <span className="rounded-full border border-line bg-surface-2/60 px-3 py-1">Private to your session</span>
-            <span className="rounded-full border border-line bg-surface-2/60 px-3 py-1">Markdown-ready output</span>
-            <span className="rounded-full border border-line bg-surface-2/60 px-3 py-1">One-click copy</span>
+            <span className="rounded-full border border-line bg-surface-2/60 px-3 py-1">
+              Private to your session
+            </span>
+            <span className="rounded-full border border-line bg-surface-2/60 px-3 py-1">
+              Markdown-ready output
+            </span>
+            <span className="rounded-full border border-line bg-surface-2/60 px-3 py-1">
+              Copy &amp; regenerate
+            </span>
           </div>
         </div>
       ) : null}
@@ -109,7 +131,7 @@ export function ToolOutputPanel({
             <div className="skeleton-line h-3.5 w-1/2 rounded-full" />
           </div>
           <p className="mt-auto pt-6 text-xs text-muted">
-            Generated securely through Google Gemini — your API key never reaches the browser.
+            Generated securely through Groq — your API key never reaches the browser.
           </p>
         </div>
       ) : null}
@@ -122,12 +144,12 @@ export function ToolOutputPanel({
           <span className="grid size-12 place-items-center rounded-2xl bg-danger/10 text-danger">
             <CircleAlert size={22} aria-hidden="true" />
           </span>
-          <h3 className="mt-3 text-sm font-bold text-ink">That didn't go through</h3>
+          <h3 className="mt-3 text-sm font-bold text-ink">That didn&apos;t go through</h3>
           <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-ink-soft">{error}</p>
           <button
             type="button"
             onClick={onRetry}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-[13px] font-bold text-canvas transition hover:opacity-90 active:scale-95"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-[13px] font-bold text-canvas transition-all duration-200 hover:opacity-90 hover:shadow-glow-emerald active:scale-95"
           >
             <RefreshCw size={14} aria-hidden="true" />
             Try again
@@ -135,7 +157,7 @@ export function ToolOutputPanel({
         </div>
       ) : null}
 
-      {status === "success" ? <Markdown content={text} className="animate-fade-up" /> : null}
+      {status === "success" ? <Markdown content={text} className="ai-response-enter" /> : null}
     </section>
   );
 }

@@ -5,6 +5,7 @@ import {
   Layers,
   List as ListIcon,
   LoaderCircle,
+  NotebookPen,
   Sparkles,
 } from "lucide-react";
 import { useAiTask } from "@/hooks/useAiTask";
@@ -20,9 +21,10 @@ const MIN_LENGTH = 30;
 const MAX_LENGTH = 15_000;
 
 const FOCUS_OPTIONS: readonly PillOption<SummaryFocus>[] = [
-  { value: "both", label: "Summary + key points", icon: Layers },
+  { value: "both", label: "Summary + key points + takeaways", icon: Layers },
   { value: "summary", label: "Short summary only", icon: AlignLeft },
-  { value: "points", label: "Key points only", icon: ListIcon },
+  { value: "points", label: "Key points + takeaways", icon: ListIcon },
+  { value: "notes", label: "Short notes", icon: NotebookPen },
 ];
 
 export function SummarizerView() {
@@ -35,6 +37,7 @@ export function SummarizerView() {
     error,
     execute,
     retry,
+    regenerate,
     reset,
   } = useAiTask<SummaryPayload>(requestSummary);
 
@@ -58,13 +61,13 @@ export function SummarizerView() {
             Long text, <em className="italic text-accent">short on noise.</em>
           </>
         }
-        description="Paste an article, report or chapter and get a faithful summary plus the key points — without the fluff."
+        description="Paste an article, report or chapter and get a faithful summary, key points, important takeaways or short revision notes — without the fluff."
       />
 
       <div className="mt-7 grid items-start gap-5 xl:grid-cols-2">
         <form
           onSubmit={handleSubmit}
-          className="animate-fade-up space-y-5 rounded-[28px] border border-line bg-surface p-5 shadow-soft sm:p-6"
+          className="panel-card animate-fade-up space-y-5 rounded-[28px] border border-line bg-surface p-5 shadow-soft transition-colors duration-300 hover:border-line-strong sm:p-6"
         >
           <div>
             <label htmlFor="summary-text" className={labelClass}>
@@ -109,6 +112,7 @@ export function SummarizerView() {
               value={focus}
               options={FOCUS_OPTIONS}
               onChange={setFocus}
+              columns={2}
             />
           </div>
 
@@ -127,7 +131,7 @@ export function SummarizerView() {
               )}
             </button>
             <p className="max-w-xs text-xs leading-relaxed text-muted">
-              Your text is sent securely to Gemini to create this summary. Nothing is stored on a
+              Your text is sent securely to Groq to create this summary. Nothing is stored on a
               server.
             </p>
           </div>
@@ -138,11 +142,12 @@ export function SummarizerView() {
           title="Your summary"
           emptyIcon={<FileText size={22} aria-hidden="true" />}
           emptyTitle="Your summary will appear here"
-          emptyDescription="Paste something long — an article, report or set of notes — and get the essence in seconds with the key points pulled out."
+          emptyDescription="Paste something long — an article, report or set of notes — and get the essence, key points and takeaways in seconds."
           status={status}
           text={summary}
           error={error}
           onRetry={retry}
+          onRegenerate={regenerate}
           onClear={reset}
           loadingLabel="Reading and distilling…"
           copyLabel="Copy summary"

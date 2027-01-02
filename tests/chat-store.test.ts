@@ -43,6 +43,22 @@ describe("ids and titles", () => {
     expect(createMessage("assistant", "Hi", 8).id).toMatch(/^reply_/);
   });
 
+  it("attaches sanitised sources to assistant messages only", () => {
+    const sourced = createMessage("assistant", "Answer", 9, [
+      { title: "  Example  ", url: "https://example.com/a", snippet: " Details " },
+      { title: "Unsafe", url: "javascript:alert(1)" },
+    ]);
+    expect(sourced.sources).toEqual([
+      { title: "Example", url: "https://example.com/a", snippet: "Details" },
+    ]);
+
+    expect(createMessage("assistant", "No sources", 9).sources).toBeUndefined();
+    expect(createMessage("assistant", "Only bad", 9, [{ title: "Bad", url: "ftp://x" }]).sources).toBeUndefined();
+    expect(
+      createMessage("user", "Hello", 9, [{ title: "Ignored", url: "https://example.com" }]).sources,
+    ).toBeUndefined();
+  });
+
   it("derives short titles from the first message", () => {
     expect(deriveTitle("  Plan   my\nweek  ")).toBe("Plan my week");
     expect(deriveTitle("   ")).toBe(DEFAULT_CHAT_TITLE);
@@ -128,7 +144,13 @@ describe("persistence sanitising", () => {
   });
 
   it("drops malformed conversations and messages and deduplicates ids", () => {
-    const validMessage = { id: "m1", role: "user", content: "Hello", createdAt: 10 };
+    const validMessage = {
+      id: "m1",
+      role: "user",
+      content: "Hello",
+      createdAt: 10,
+      sources: [{ title: "Should be removed", url: "https://example.com/user" }],
+    };
     const raw = {
       activeId: "valid",
       conversations: [
@@ -145,7 +167,17 @@ describe("persistence sanitising", () => {
             { id: "bad-role", role: "system", content: "x", createdAt: 11 },
             { id: "blank", role: "user", content: "   ", createdAt: 12 },
             { id: "bad-time", role: "assistant", content: "Hi", createdAt: "yesterday" },
-            { id: "m2", role: "assistant", content: "Hi there", createdAt: 15 },
+            {
+              id: "m2",
+              role: "assistant",
+              content: "Hi there",
+              createdAt: 15,
+              sources: [
+                { title: "  Source one  ", url: "https://example.com/one", snippet: " Useful " },
+                { title: "Unsafe", url: "javascript:alert(1)", snippet: "drop me" },
+                { title: "Duplicate", url: "https://example.com/one" },
+              ],
+            },
           ],
         },
         {
@@ -171,7 +203,13 @@ describe("persistence sanitising", () => {
     expect(saved?.title).toBe("My saved chat");
     expect(saved?.messages).toEqual([
       { id: "m1", role: "user", content: "Hello", createdAt: 10 },
-      { id: "m2", role: "assistant", content: "Hi there", createdAt: 15 },
+      {
+        id: "m2",
+        role: "assistant",
+        content: "Hi there",
+        createdAt: 15,
+        sources: [{ title: "Source one", url: "https://example.com/one", snippet: "Useful" }],
+      },
     ]);
 
     const untitled = state.conversations.find((c) => c.id === "untitled");
@@ -194,14 +232,68 @@ describe("persistence sanitising", () => {
     expect(state.conversations).toHaveLength(1);
   });
 
-  it("round-trips through serialize/parse and uses the versioned storage key", () => {
-    const conversation = addMessageToConversation(
+  it("round-trips through serialize/parse, keeping sources, and uses the versioned storage key", () => {
+    const withUser = addMessageToConversation(
       createConversation(1_000),
       createMessage("user", "Remember me", 1_001),
     );
+    const conversation = addMessageToConversation(
+      withUser,
+      createMessage("assistant", "Saved reply", 1_002, [
+        { title: "Saved source", url: "https://example.com/saved", snippet: "Still here" },
+      ]),
+    );
     const state: ChatState = { conversations: [conversation], activeId: conversation.id };
-    const parsed = parseChatState(serializeChatState(state));
+    const serialized = serializeChatState(state);
+    expect(serialized).toContain("Saved source");
+    const parsed = parseChatState(serialized);
     expect(parsed).toEqual(state);
     expect(CHAT_STORAGE_KEY).toBe("dailymate.chats.v1");
+  });
+
+  it("preserves the web-search flag on assistant messages across persistence", () => {
+    const conversation = addMessageToConversation(
+      createConversation(10),
+      createMessage("user", "Search the web for AI news", 11),
+    );
+    const replied = addMessageToConversation(
+      conversation,
+      createMessage(
+        "assistant",
+        "Here are the latest headlines.",
+        12,
+        [{ title: "Example", url: "https://example.com/ai", snippet: "Snippet" }],
+        true,
+      ),
+    );
+    const state: ChatState = { conversations: [replied], activeId: replied.id };
+    const parsed = parseChatState(serializeChatState(state));
+    expect(parsed.conversations[0]?.messages[1]?.webSearch).toBe(true);
+    expect(parsed.conversations[0]?.messages[0]?.webSearch).toBeUndefined();
+
+    expect(createMessage("assistant", "From memory", 13, undefined, false).webSearch).toBeUndefined();
+    expect(createMessage("user", "Question", 14, undefined, true).webSearch).toBeUndefined();
+  });
+
+  it("drops invalid web-search flags when restoring history", () => {
+    const state = sanitizeChatState({
+      conversations: [
+        {
+          id: "c1",
+          title: "Web search",
+          createdAt: 1,
+          updatedAt: 2,
+          messages: [
+            { id: "m1", role: "user", content: "Search", createdAt: 1 },
+            { id: "m2", role: "assistant", content: "Answer", createdAt: 2, webSearch: "yes" },
+            { id: "m3", role: "assistant", content: "Answered", createdAt: 3, webSearch: true },
+          ],
+        },
+      ],
+      activeId: "c1",
+    });
+    const messages = state.conversations[0]?.messages ?? [];
+    expect(messages[1]?.webSearch).toBeUndefined();
+    expect(messages[2]?.webSearch).toBe(true);
   });
 });

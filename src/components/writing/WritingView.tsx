@@ -114,7 +114,8 @@ export function WritingView() {
   const [details, setDetails] = useState("");
   const [context, setContext] = useState("");
 
-  const { status, text, error, execute, retry, reset } = useAiTask<WritingPayload>(requestWriting);
+  const { status, text, error, execute, retry, regenerate, reset } =
+    useAiTask<WritingPayload>(requestWriting);
   const config = MODE_CONFIG[mode];
 
   const trimmedDetails = details.trim();
@@ -154,7 +155,7 @@ export function WritingView() {
       <div className="mt-7 grid items-start gap-5 xl:grid-cols-2">
         <form
           onSubmit={handleSubmit}
-          className="animate-fade-up space-y-5 rounded-[28px] border border-line bg-surface p-5 shadow-soft sm:p-6"
+          className="panel-card animate-fade-up space-y-5 rounded-[28px] border border-line bg-surface p-5 shadow-soft transition-colors duration-300 hover:border-line-strong sm:p-6"
         >
           <div>
             <p id="writing-mode-label" className="mb-1.5 text-[13px] font-bold text-ink-soft">
@@ -230,7 +231,7 @@ export function WritingView() {
               )}
             </button>
             <p className="max-w-xs text-xs leading-relaxed text-muted">
-              Your brief goes securely to Gemini. Nothing is stored on a server.
+              Your brief goes securely to Groq. Nothing is stored on a server.
             </p>
           </div>
         </form>
@@ -245,6 +246,7 @@ export function WritingView() {
           text={text}
           error={error}
           onRetry={retry}
+          onRegenerate={regenerate}
           onClear={reset}
           loadingLabel={config.loadingLabel}
           copyLabel="Copy text"

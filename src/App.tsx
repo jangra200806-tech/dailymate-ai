@@ -143,7 +143,12 @@ export default function App() {
             route === "chat" ? "h-[calc(100dvh-4rem)] overflow-hidden" : "flex-1",
           )}
         >
-          {view}
+          <div
+            key={route}
+            className={cn("route-enter", route === "chat" ? "h-full" : "min-h-full")}
+          >
+            {view}
+          </div>
         </main>
       </div>
     </div>

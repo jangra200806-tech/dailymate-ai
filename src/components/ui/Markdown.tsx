@@ -21,6 +21,14 @@ export function Markdown({ content, className }: Props) {
             void node;
             return <a {...rest} target="_blank" rel="noopener noreferrer" />;
           },
+          table: ({ node, ...rest }) => {
+            void node;
+            return (
+              <div className="md-table-wrap">
+                <table {...rest} />
+              </div>
+            );
+          },
         }}
       >
         {content}

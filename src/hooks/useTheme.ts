@@ -4,10 +4,10 @@ export type Theme = "light" | "dark";
 
 const THEME_STORAGE_KEY = "dailymate.theme";
 
-/** The inline script in index.html already set the class before first paint. */
+/** The inline script in index.html already set the class before first paint. Dark is the default. */
 function getInitialTheme(): Theme {
-  if (typeof document === "undefined") return "light";
-  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+  if (typeof document === "undefined") return "dark";
+  return document.documentElement.classList.contains("light") ? "light" : "dark";
 }
 
 export function useTheme() {
@@ -15,10 +15,12 @@ export function useTheme() {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle("dark", theme === "dark");
+    const isDark = theme === "dark";
+    root.classList.toggle("dark", isDark);
+    root.classList.toggle("light", !isDark);
 
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (meta) meta.content = theme === "dark" ? "#0a1310" : "#f5f1e6";
+    if (meta) meta.content = isDark ? "#090e0d" : "#f5f1e6";
 
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);

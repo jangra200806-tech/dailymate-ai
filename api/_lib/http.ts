@@ -1,5 +1,6 @@
-import { GeminiError } from "./gemini";
-import { checkRateLimit } from "./rate-limit";
+import { AiError } from "./groq.js";
+import { checkRateLimit } from "./rate-limit.js";
+import { SearchError } from "./serp.js";
 
 /** An expected, client-safe HTTP error (validation, payload size, etc.). */
 export class HttpError extends Error {
@@ -84,7 +85,7 @@ export type AiRouteOptions = {
 
 /**
  * Shared wrapper for AI endpoints: rate limiting, safe JSON parsing, input
- * validation errors, Gemini error mapping, and secret-free logging.
+ * validation errors, Groq/SerpAPI error mapping, and secret-free logging.
  */
 export async function handleAiRequest(
   request: Request,
@@ -113,7 +114,7 @@ export async function handleAiRequest(
     if (error instanceof HttpError) {
       return errorResponse(error.status, error.message, error.code);
     }
-    if (error instanceof GeminiError) {
+    if (error instanceof AiError || error instanceof SearchError) {
       // Only safe, pre-approved internal details are logged — never keys or user text.
       console.error(`[DailyMate] ${options.limitKey}: ${error.code} (${error.logDetail}).`);
       return errorResponse(error.status, error.userMessage, error.code);

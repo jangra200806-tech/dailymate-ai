@@ -1,6 +1,12 @@
 import { vi } from "vitest";
 
-export const AI_ENV_KEYS = ["GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_BASE_URL"] as const;
+export const AI_ENV_KEYS = [
+  "GROQ_API_KEY",
+  "GROQ_MODEL",
+  "GROQ_BASE_URL",
+  "SERPAPI_KEY",
+  "SERPAPI_BASE_URL",
+] as const;
 
 export type AiEnvSnapshot = Record<string, string | undefined>;
 
@@ -18,12 +24,20 @@ export function restoreAiEnv(snapshot: AiEnvSnapshot): void {
   }
 }
 
-export function useTestAiEnv(overrides: Partial<Record<(typeof AI_ENV_KEYS)[number], string>> = {}): void {
-  delete process.env.GEMINI_MODEL;
-  delete process.env.GEMINI_BASE_URL;
-  process.env.GEMINI_API_KEY = overrides.GEMINI_API_KEY ?? "test-key-do-not-leak";
-  if (overrides.GEMINI_MODEL !== undefined) process.env.GEMINI_MODEL = overrides.GEMINI_MODEL;
-  if (overrides.GEMINI_BASE_URL !== undefined) process.env.GEMINI_BASE_URL = overrides.GEMINI_BASE_URL;
+export function useTestAiEnv(
+  overrides: Partial<Record<(typeof AI_ENV_KEYS)[number], string>> = {},
+): void {
+  delete process.env.GROQ_MODEL;
+  delete process.env.GROQ_BASE_URL;
+  delete process.env.SERPAPI_KEY;
+  delete process.env.SERPAPI_BASE_URL;
+  process.env.GROQ_API_KEY = overrides.GROQ_API_KEY ?? "test-key-do-not-leak";
+  if (overrides.GROQ_MODEL !== undefined) process.env.GROQ_MODEL = overrides.GROQ_MODEL;
+  if (overrides.GROQ_BASE_URL !== undefined) process.env.GROQ_BASE_URL = overrides.GROQ_BASE_URL;
+  if (overrides.SERPAPI_KEY !== undefined) process.env.SERPAPI_KEY = overrides.SERPAPI_KEY;
+  if (overrides.SERPAPI_BASE_URL !== undefined) {
+    process.env.SERPAPI_BASE_URL = overrides.SERPAPI_BASE_URL;
+  }
 }
 
 type RequestOptions = {
@@ -48,22 +62,29 @@ export function makePostRequest(
   });
 }
 
-export function geminiTextResponse(
+export function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export function groqTextResponse(
   text: string,
-  extraCandidate: Record<string, unknown> = {},
+  extraChoice: Record<string, unknown> = {},
 ): Response {
-  return new Response(
-    JSON.stringify({
-      candidates: [
-        {
-          content: { role: "model", parts: [{ text }] },
-          finishReason: "STOP",
-          ...extraCandidate,
-        },
-      ],
-    }),
-    { status: 200, headers: { "Content-Type": "application/json" } },
-  );
+  return jsonResponse({
+    id: "chatcmpl-test",
+    object: "chat.completion",
+    choices: [
+      {
+        index: 0,
+        message: { role: "assistant", content: text },
+        finish_reason: "stop",
+        ...extraChoice,
+      },
+    ],
+  });
 }
 
 type FetchArgs = [input: RequestInfo | URL, init?: RequestInit];

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import {
   CircleHelp,
+  ClipboardList,
   GraduationCap,
   Lightbulb,
   ListChecks,
@@ -23,6 +24,7 @@ const MODE_OPTIONS: readonly PillOption<StudyMode>[] = [
   { value: "question", label: "Answer a question", icon: CircleHelp },
   { value: "notes", label: "Create notes", icon: NotebookPen },
   { value: "practice", label: "Practice questions", icon: ListChecks },
+  { value: "mcq", label: "Multiple choice (MCQ)", icon: ClipboardList },
 ];
 
 const LEVEL_OPTIONS: readonly { value: StudyLevel; label: string }[] = [
@@ -94,6 +96,17 @@ const MODE_CONFIG: Record<StudyMode, ModeConfig> = {
     emptyDescription:
       "Get a mix of easy, medium and challenging questions, with an answer key and explanations at the end.",
   },
+  mcq: {
+    outputTitle: "MCQ quiz",
+    buttonLabel: "Generate MCQs",
+    loadingLabel: "Writing multiple-choice questions…",
+    topicLabel: "Topic for MCQs",
+    topicPlaceholder: "e.g. Photosynthesis — light and dark reactions, for a high-school biology class.",
+    topicRows: 3,
+    emptyTitle: "Your MCQ quiz will appear here",
+    emptyDescription:
+      "Get multiple-choice questions with four options each, followed by an answer key with a short explanation for every answer.",
+  },
 };
 
 export function StudyView() {
@@ -103,12 +116,14 @@ export function StudyView() {
   const [context, setContext] = useState("");
   const [questionCount, setQuestionCount] = useState(6);
 
-  const { status, text, error, execute, retry, reset } = useAiTask<StudyPayload>(requestStudy);
+  const { status, text, error, execute, retry, regenerate, reset } =
+    useAiTask<StudyPayload>(requestStudy);
   const config = MODE_CONFIG[mode];
 
   const trimmedTopic = topic.trim();
   const topicTooShort = trimmedTopic.length > 0 && trimmedTopic.length < 3;
   const canSubmit = trimmedTopic.length >= 3 && status !== "loading";
+  const usesCount = mode === "practice" || mode === "mcq";
 
   const handleModeChange = (next: StudyMode) => {
     setMode(next);
@@ -122,7 +137,7 @@ export function StudyView() {
     const payload: StudyPayload = { mode, level, topic: trimmedTopic };
     const trimmedContext = context.trim();
     if (trimmedContext) payload.context = trimmedContext;
-    if (mode === "practice") payload.count = questionCount;
+    if (usesCount) payload.count = questionCount;
 
     void execute(payload);
   };
@@ -137,13 +152,13 @@ export function StudyView() {
             Learn it once, <em className="italic text-accent">remember it longer.</em>
           </>
         }
-        description="Get patient explanations, worked answers, tidy study notes and practice questions — pitched at exactly the right level."
+        description="Get patient explanations, worked answers, tidy study notes, practice questions and multiple-choice quizzes — pitched at exactly the right level."
       />
 
       <div className="mt-7 grid items-start gap-5 xl:grid-cols-2">
         <form
           onSubmit={handleSubmit}
-          className="animate-fade-up space-y-5 rounded-[28px] border border-line bg-surface p-5 shadow-soft sm:p-6"
+          className="panel-card animate-fade-up space-y-5 rounded-[28px] border border-line bg-surface p-5 shadow-soft transition-colors duration-300 hover:border-line-strong sm:p-6"
         >
           <div>
             <p id="study-mode-label" className="mb-1.5 text-[13px] font-bold text-ink-soft">
@@ -157,14 +172,14 @@ export function StudyView() {
             />
           </div>
 
-          <div className={cn("grid gap-4", mode === "practice" && "sm:grid-cols-2")}>
+          <div className={cn("grid gap-4", usesCount && "sm:grid-cols-2")}>
             <SelectField
-              label="Explain at this level"
+              label="Study level"
               value={level}
               options={LEVEL_OPTIONS}
               onChange={(value) => setLevel(value as StudyLevel)}
             />
-            {mode === "practice" ? (
+            {usesCount ? (
               <SelectField
                 label="Number of questions"
                 value={String(questionCount)}
@@ -227,7 +242,7 @@ export function StudyView() {
               )}
             </button>
             <p className="max-w-xs text-xs leading-relaxed text-muted">
-              Your question goes securely to Gemini. Nothing is stored on a server.
+              Your question goes securely to Groq. Nothing is stored on a server.
             </p>
           </div>
         </form>
@@ -242,6 +257,7 @@ export function StudyView() {
           text={text}
           error={error}
           onRetry={retry}
+          onRegenerate={regenerate}
           onClear={reset}
           loadingLabel={config.loadingLabel}
           copyLabel="Copy result"

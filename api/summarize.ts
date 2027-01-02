@@ -1,7 +1,7 @@
-import { generateText } from "./_lib/gemini";
-import { handleAiRequest, HttpError } from "./_lib/http";
-import { SUMMARY_FOCUS, buildSummaryPrompt, type SummaryFocus } from "./_lib/prompts";
-import { isRecord, readEnum, readString } from "./_lib/validate";
+import { generateText } from "./_lib/groq.js";
+import { handleAiRequest, HttpError } from "./_lib/http.js";
+import { SUMMARY_FOCUS, buildSummaryPrompt, type SummaryFocus } from "./_lib/prompts.js";
+import { isRecord, readEnum, readString } from "./_lib/validate.js";
 
 const MIN_TEXT_LENGTH = 30;
 const MAX_TEXT_LENGTH = 15_000;
